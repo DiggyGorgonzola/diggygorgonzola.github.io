@@ -242,6 +242,22 @@ hr {
   -moz-box-sizing: border-box;
   
 }
+.moves {
+  margin-top: 10px;
+  position:relative;
+  height:150px;
+  width:100%;
+  padding: 15px;
+  cursor: default;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  background-color: var(--col3);
+  border-radius: 6px;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  
+}
 .seed-quest {
     display: block; 
   height: auto;
