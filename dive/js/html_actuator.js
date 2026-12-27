@@ -344,7 +344,7 @@ HTMLActuator.prototype.removeFirstChild = function (container) {
 gcd = function(a, b) {
   if (b === 0)
     return a;
-  return self.gcd(b, a % b);
+  return gcd(b, a % b);
 };
 
 HTMLActuator.prototype.createTile = function (tile, animate) {
