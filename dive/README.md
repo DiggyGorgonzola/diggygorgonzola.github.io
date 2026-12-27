@@ -6,7 +6,7 @@ This version is based on [Alex Fink's implementation](https://alexfink.github.io
 
 # Changes/Additions
 
-- Added a chart showing recent scores and an average of 10
+- Added a chart showing recent scores and a geometric mean of 10 on either a log or a linear plot
 
 - Added a "seeds found" menu for seed questing
 
