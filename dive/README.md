@@ -16,4 +16,5 @@ This version is based on [Alex Fink's implementation](https://alexfink.github.io
 
 - Fixed the mobile retry button not working
 
+- Added a download/upload system for games so you can replay them
 
