@@ -1,41 +1,87 @@
-function GameManager(size, InputManager, Actuator, ScoreManager) {
+function GameManager(size, InputManager, Actuator, ScoreManager, goblin) {
   this.size         = size; // Size of the grid
-  this.inputManager = new InputManager;
-  this.scoreManager = new ScoreManager;
-  this.actuator     = new Actuator;
+  if (InputManager) this.inputManager = new InputManager;
+  if (ScoreManager) this.scoreManager = new ScoreManager;
+  if (Actuator) this.actuator     = new Actuator(this);
+  this.goblin       = goblin
 
   this.startTiles   = 2;
   this.moves = 0;
+  this.dir = 5;
+  this.starttilespawn = [[0,0,0],[0,0,0]];
+  this.tilespawn = [0,0,0];
+  this.purity = true;
+  
 
-  this.inputManager.on("move", this.move.bind(this));
-  this.inputManager.on("restart", this.restart.bind(this));
+  if (this.inputManager) this.inputManager.on("move", this.move.bind(this));
+  if (this.inputManager) this.inputManager.on("restart", this.restart.bind(this));
 
   this.setup();
 }
 
 // Restart the game
 GameManager.prototype.restart = function () {
-  this.actuator.restart();
+  if (!this.goblin) this.actuator.restart();
   this.setup();
 };
 
+GameManager.prototype.stepBackwards = function() {
+  if (!this.goblin) this.actuator.movesID = Math.max(this.actuator.movesID - 1,0);
+  if (!this.goblin) console.log(this.actuator.movesID);
+  if (!this.goblin) this.actuator.updateMoveTree();
+  if (!this.goblin) this.setState(this.actuator.moves[this.actuator.movesID])
+}
+GameManager.prototype.stepForwards = function() {
+  this.actuator.movesID = Math.min(this.actuator.movesID + 1,this.actuator.moves.length - 1);
+  console.log(this.actuator.movesID);
+  this.actuator.updateMoveTree();
+  this.setState(this.actuator.moves[this.actuator.movesID])
+}
+GameManager.prototype.setState = function(game) {
+    this.grid = game.grid.copy();
+    this.score = game.score;
+    this.over = game.over;
+    this.tileTypes = structuredClone(game.tileTypes);
+    this.moves = game.moves;
+    this.actuator.updateCurrentlyUnlocked(this.tileTypes);
+    this.actuator.clearMessage();
+    this.actuate();
+};
+GameManager.prototype.simpleCopy = function() {
+  return {
+    grid:this.grid.copy(),
+    score:this.score,
+    tileTypes:structuredClone(this.tileTypes),
+    over:this.over,
+    moves:this.moves,
+    dir:this.dir,
+    starttilespawn:structuredClone(this.starttilespawn),
+    tilespawn:structuredClone(this.tilespawn),
+  }
+}
+GameManager.prototype.saveState = function() {
+  if (this.moves == this.actuator.moves.length + 1) {
+    this.actuator.moves.push(this.simpleCopy())
+    this.actuator.movesID++;
+  };
+  console.log(this.moves, this.actuator.moves)
+  this.actuator.updateMoveTree();
+}
 // Set up the game
 GameManager.prototype.setup = function () {
   this.moves = 0;
-  this.actuator.updateAo10();
+  if (!this.goblin) this.actuator.updateAo10();
   stopTimer();
   resetTimer()
-  this.actuator.copyButton.style.display = "none";
+  if (!this.goblin) this.actuator.copyButton.style.display = "none";
   this.grid         = new Grid(this.size);
-
-  var select = document.gameModeForm.gameModeSelect;
-  this.gameMode     = +(select.options[select.selectedIndex].value);
+  this.gameMode     = 3;
   this.tileTypes = [2,3,5,7];
   if (this.gameMode & 1) {
     var start = 2
     this.tileTypes = [start]; 
-    this.actuator.updateCurrentlyUnlocked(this.tileTypes);
-    this.actuator.updateSeedQuest(this.tileTypes);
+    if (!this.goblin) this.actuator.updateCurrentlyUnlocked(this.tileTypes);
+    if (!this.goblin) this.actuator.updateSeedQuest(this.tileTypes);
     this.tilesSeen = [start];
   } 
 
@@ -44,19 +90,20 @@ GameManager.prototype.setup = function () {
   this.won          = false;
 
   // Set game mode for best score
-  this.scoreManager.setGameMode(this.gameMode);
+  if (!this.goblin) this.scoreManager.setGameMode(this.gameMode);
 
   // Add the initial tiles
-  this.addStartTiles();
+  if (!this.goblin) this.addStartTiles();
 
   // Update the actuator
-  this.actuate();
+  if (!this.goblin) this.actuate();
+  if (!this.goblin) this.saveState();
 };
 
 // Set up the initial tiles to start the game with
 GameManager.prototype.addStartTiles = function () {
   for (var i = 0; i < this.startTiles; i++) {
-    this.addRandomTile();
+    this.starttilespawn[i]=this.addRandomTile();
   }
 };
 
@@ -67,6 +114,7 @@ GameManager.prototype.addRandomTile = function () {
     var tile = new Tile(this.grid.randomAvailableCell(), value);
 
     this.grid.insertTile(tile);
+    return [tile.x,tile.y,value];
   }
 };
 
@@ -103,8 +151,9 @@ GameManager.prototype.moveTile = function (tile, cell) {
 };
 
 // Move tiles on the grid in the specified direction
-GameManager.prototype.move = function (direction) {
+GameManager.prototype.move = function (direction, next) {
   // 0: up, 1: right, 2:down, 3: left
+  this.dir = direction;
   var self = this;
 
   if (this.over || this.won) return; // Don't do anything if the game's over
@@ -201,9 +250,9 @@ GameManager.prototype.move = function (direction) {
       if (newPrimes.length) {
         list = newPrimes.join(", ") + " and " + list;
       }
-      self.actuator.announce(list + verb);
-      self.actuator.updateCurrentlyUnlocked(self.tileTypes);
-      self.actuator.updateSeedQuest(self.tileTypes);
+      if (!self.goblin) self.actuator.announce(list + verb);
+      if (!self.goblin) self.actuator.updateCurrentlyUnlocked(self.tileTypes);
+      if (!self.goblin) self.actuator.updateSeedQuest(self.tileTypes);
     } // mode 1 only
         
     if ((self.gameMode & 3) == 3) {
@@ -237,18 +286,22 @@ GameManager.prototype.move = function (direction) {
         if (eliminatedPrimes.length) {
           list = eliminatedPrimes.join(", ") + " and " + list;
         }
-        self.actuator.announce(list + verb);
-        self.actuator.updateCurrentlyUnlocked(self.tileTypes);
-        self.actuator.updateSeedQuest(self.tileTypes);
+        if (!self.goblin)self.actuator.announce(list + verb);
+        if (!self.goblin)self.actuator.updateCurrentlyUnlocked(self.tileTypes);
+        if (!self.goblin)self.actuator.updateSeedQuest(self.tileTypes);
       }
         
       for(var i = eliminatedIndices.length - 1; i >= 0; i--)
         self.tileTypes.splice(eliminatedIndices[i],1);
-      self.actuator.updateCurrentlyUnlocked(self.tileTypes);
-      self.actuator.updateSeedQuest(self.tileTypes);
+      if (!self.goblin)self.actuator.updateCurrentlyUnlocked(self.tileTypes);
+      if (!self.goblin)self.actuator.updateSeedQuest(self.tileTypes);
     } // mode 3
 
-    this.addRandomTile();
+    if (!this.goblin) this.tilespawn = this.addRandomTile();
+    else {
+      this.grid.insertTile(next)
+      this.tilespawn = [next.x, next.y, next.value];
+    };
 
     if (!this.movesAvailable()) { // Game over!
       stopTimer();
@@ -257,11 +310,13 @@ GameManager.prototype.move = function (direction) {
                       tilesSeen: this.tilesSeen };
       else
         this.over = {};
-      this.actuator.addPoint({x:this.actuator.score_points.length,y:this.score});
-      console.log(this.actuator.score_points);
+      if (!this.goblin) this.actuator.addPoint({x:this.actuator.score_points.length,y:this.score});
+      if (!this.goblin)this.actuator.updateAo10();
+      if (!this.goblin)console.log(this.actuator.score_points);
     }
 
-    this.actuate();
+    if (!this.goblin)this.actuate();
+    if (!this.goblin)this.saveState();
   } // if (moved)
 };
 
@@ -299,7 +354,6 @@ GameManager.prototype.getVector = function (direction) {
     2: { x: 0,  y: 1 },  // down
     3: { x: -1, y: 0 }   // left
   };
-
   return map[direction];
 };
 

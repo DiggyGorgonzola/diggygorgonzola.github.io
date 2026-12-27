@@ -1,4 +1,4 @@
-function HTMLActuator() {
+function HTMLActuator(parent) {
   this.tileContainer    = document.querySelector(".tile-container");
   this.scoreContainer   = document.querySelector(".score-container");
   this.bestContainer    = document.querySelector(".best-container");
@@ -8,9 +8,13 @@ function HTMLActuator() {
   this.seedQuest        = document.querySelector(".seed-quest");
   this.ScoreGraph       = document.querySelector(".graph");
   this.copyButton       = document.getElementById("copybutton");
+  this.parent           = parent;
   this.score = 0;
   this.score_points = JSON.parse(
     localStorage.getItem('chartData')
+) || [];
+  this.move_points = JSON.parse(
+    localStorage.getItem('moveData')
 ) || [];
   this.colors = []
   this.seedquest = JSON.parse(
@@ -20,7 +24,8 @@ function HTMLActuator() {
       quest.date = new Date(quest.date);
   });
   this.ao10 = []
-  this.updateAo10();
+  this.moves = [];
+  this.movesID = -1;
   this.overlayPrimes = [7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 
     53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 
     131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197,
@@ -236,6 +241,7 @@ function HTMLActuator() {
   1291: 206
 };
   const ctx = document.querySelector(".graph");
+  this.isLog = true;
   const backgroundColorPlugin = {
     id: 'backgroundColor',
 
@@ -260,10 +266,10 @@ function HTMLActuator() {
       tension: .4,
       borderWidth: 2,
     },{
-      label: 'Geometric Mean of 10',
+      label: 'Geometric Mean Score of 10',
       data: this.ao10,
-      backgroundColor: "lime",
-      borderColor: "lime",
+      backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--col4').trim(),
+      borderColor: getComputedStyle(document.documentElement).getPropertyValue('--col4').trim(),
       pointRadius: 2,
       tension: .4,
       borderWidth: 2,
@@ -282,7 +288,7 @@ function HTMLActuator() {
             },
         },
         y: {
-            type:"logarithmic",
+            type:this.isLog?"logarithmic":"linear",
             beginAtZero: true
         }
     }
@@ -290,7 +296,11 @@ function HTMLActuator() {
 });
 
 }
-
+HTMLActuator.prototype.isLogger = function () {
+  this.isLog = !this.isLog;
+  this.chart.options.scales.y.type = this.isLog?"logarithmic":"linear";
+  this.chart.update();
+}
 HTMLActuator.prototype.actuate = function (grid, metadata) {
   var self = this;
 
@@ -315,6 +325,9 @@ HTMLActuator.prototype.actuate = function (grid, metadata) {
 HTMLActuator.prototype.restart = function () {
   this.clearMessage();
   this.clearCurrentlyUnlocked();
+  this.moves = [];
+  this.movesID = -1;
+  this.clearContainer(document.getElementById("movesinner"));
 };
 
 HTMLActuator.prototype.clearContainer = function (container) {
@@ -549,15 +562,92 @@ HTMLActuator.prototype.addPoint = function (point) {
 }
 HTMLActuator.prototype.refreshChart = function () {
   this.chart.data.datasets[0].data = this.score_points;
+  this.chart.data.datasets[1].data = this.ao10;
+  this.chart.data.datasets[2].data = this.move_points;
   this.chart.update();
 }
 
 HTMLActuator.prototype.updateAo10 = function () {
   console.log(this.score_points)
+  a = this.ao10.slice(0,9);
+  console.log(a,"a")
   this.ao10 = []
+  for (let i = 0; i < 9; i++) {
+    this.ao10.push({x:i,y:a[i]})
+  }
   for (let i = 0; i <= this.score_points.length - 10; i++) {
     var a = this.score_points.slice(i, i + 10)
     const product = a.reduce((product, value) => product * Math.pow(value.y,1/10), 1)
-    this.ao10.push({x:i+9.5,y:product})
+    this.ao10.push({x:i+9,y:product})
   }
+  this.chart.data.datasets[1].data = this.ao10;
+  this.chart.update();
+}
+HTMLActuator.prototype.updateMoveTree = function () {
+    const a = document.getElementById("movesinner");
+    a.innerHTML = "";
+    self = this;
+
+    for (let index = 0; index < this.moves.length; index++) {
+        const move = this.moves[index];
+        let b = document.createElement("div");
+
+        b.style.height = "fit-content";
+        b.style.width = "fit-content";
+        b.style.padding = "4px";
+        b.style.margin = "6px";
+        b.style.borderRadius = "6px";
+        b.style.backgroundColor = index==this.movesID?"var(--col4)":"var(--col3)";
+        b.style.textShadow = "1px 1px white,-1px 1px white,1px -1px white,-1px -1px white"
+        b.addEventListener("click", function() {
+          self.movesID = Array.from(b.parentElement.children).indexOf(b);
+          self.updateMoveTree();
+        })
+
+        b.style.color = "var(--col4)";
+
+        b.textContent = "Move #" + move.moves +": " + ["U","R","D","L"][move.dir];
+
+        b.addEventListener("click", () => {
+            console.log("Selected index:", index);
+            console.log("Selected move:", move);
+
+            this.parent.setState(move);
+        });
+
+        a.appendChild(b);
+    }
+};
+HTMLActuator.prototype.generateMoveList = function (text) {
+  console.log("HELLO")
+  goblin = new GameManager(4, null, null, null, true)
+  this.moves = []
+  this.movesID = 0;
+  const lines = text.split(";");
+  for (var l in lines) {
+    if (lines[l].length == 0) {
+      this.updateMoveTree();
+      this.parent.setState(this.moves[0])
+      return;
+    };
+    const line = lines[l].split(",");
+    if (l > 0) {
+      goblin.move(Number.parseInt(line[0]), new Tile({x:Number.parseInt(line[1]),y:Number.parseInt(line[2])}, Number.parseInt(line[3])));
+      this.moves.push(goblin.simpleCopy());
+    } else {
+      goblin.grid.insertTile(new Tile({
+        x:Number.parseInt(line[0]),
+        y:Number.parseInt(line[1])
+      },2));
+      goblin.grid.insertTile(new Tile({
+        x:Number.parseInt(line[2]),
+        y:Number.parseInt(line[3])
+      },2));
+      goblin.starttilespawn = [
+        [Number.parseInt(line[0]),Number.parseInt(line[1]),2],
+        [Number.parseInt(line[2]),Number.parseInt(line[3]),2],
+      ]
+    }
+  }
+
 }

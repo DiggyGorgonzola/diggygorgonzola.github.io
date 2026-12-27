@@ -16,7 +16,20 @@ Grid.prototype.build = function () {
     }
   }
 };
-
+Grid.prototype.copy = function() {
+  a = new Grid(4);
+  for (var x = 0; x < this.size; x++) {
+    for (var y = 0; y < this.size; y++) {
+      if (this.cells[x][y]!=null) {
+        t = new Tile({x:x,y:y}, this.cells[x][y].value)
+        t.previousPosition = structuredClone(this.cells[x][y].previousPosition)//||{x:this.cells[x][y].previousPosition.x,y:this.cells[x][y].previousPosition.y}
+        t.mergedFrom = structuredClone(this.cells[x][y].mergedFrom)
+        a.cells[x][y] = t;
+      }
+    }
+  }
+  return a;
+}
 // Find the first available random position
 Grid.prototype.randomAvailableCell = function () {
   var cells = this.availableCells();
