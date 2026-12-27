@@ -341,10 +341,10 @@ HTMLActuator.prototype.removeFirstChild = function (container) {
 };
 
 // yes, global function, naughty.  what should I have done?
-gcd = function(a, b) {
+window.gcd = function(a, b) {
   if (b === 0)
     return a;
-  return gcd(b, a % b);
+  return window.gcd(b, a % b);
 };
 
 HTMLActuator.prototype.createTile = function (tile, animate) {
