@@ -62,9 +62,7 @@ function downloadGame() {
     for (var i in game.actuator.moves) {
         const g = game.actuator.moves[i];
         if (i == 0) replayString += g.starttilespawn[0][0] + "," + g.starttilespawn[0][1] + "," +g.starttilespawn[1][0] + "," + g.starttilespawn[1][1] + ";"
-        else {
-            replayString += `${g.dir},${g.tilespawn[0]},${g.tilespawn[1]},${g.tilespawn[2]};`
-        }
+        replayString += `${g.dir},${g.tilespawn[0]},${g.tilespawn[1]},${g.tilespawn[2]};`
     }
     const blob = new Blob([replayString], { type: 'text' })
     const url = URL.createObjectURL(blob);
